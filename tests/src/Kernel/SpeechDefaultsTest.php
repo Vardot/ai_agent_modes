@@ -6,6 +6,7 @@ namespace Drupal\Tests\ai_agent_modes\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests that an updated site gets the same speech defaults as a new one.
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
  * fresh install ships.
  */
 #[Group('ai_agent_modes')]
+#[RunTestsInSeparateProcesses]
 class SpeechDefaultsTest extends KernelTestBase {
 
   /**

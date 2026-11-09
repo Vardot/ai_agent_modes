@@ -9,6 +9,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai_agent_modes\Hook\AssistantSettingsHooks;
 use Drupal\ai_agent_modes\Hook\SpeechHooks;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the per-assistant overrides written onto the AI Assistant entity.
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
  * @coversDefaultClass \Drupal\ai_agent_modes\Hook\AssistantSettingsHooks
  */
 #[Group('ai_agent_modes')]
+#[RunTestsInSeparateProcesses]
 class AssistantOverridesTest extends KernelTestBase {
 
   /**

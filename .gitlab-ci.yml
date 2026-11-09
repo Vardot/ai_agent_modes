@@ -28,11 +28,16 @@ include:
       - '/includes/include.drupalci.workflows.yml'
 
 variables:
+  # No yarn.lock is committed; Yarn 4 defaults to immutable installs and would
+  # refuse to create one. Allow lockfile creation in CI for every job.
+  YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
   # Test against adjacent core versions too, not just the current one.
   OPT_IN_TEST_PREVIOUS_MINOR: 1
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 1
   OPT_IN_TEST_MAX_PHP: 1
+  # The test-only changes job is removed at the maintainer's request.
+  SKIP_TEST_ONLY_CHANGES: 1
 
 # Temporary (#3625829): Twig 3.30.0 compiles Drupal core's drupal_escape filter
 # into a direct EscaperRuntime::escape() call, so every page render is a fatal
@@ -40,6 +45,11 @@ variables:
 .composer-base:
   before_script:
     - composer require --dev --no-update "twig/twig:<3.30"
+  variables:
+    # Every composer job, variants included: Drupal core's own Yarn 4.9.1 would
+    # read the project .yarnrc.yml (Yarn >= 4.14 keys) too.
+    YARN_RC_FILENAME: .yarnrc.core.yml
+    YARN_NODE_LINKER: node-modules
 
 # Blocking quality gates.
 phpcs:
@@ -49,12 +59,42 @@ phpcs:
 # skipped as it was when there was none.
 stylelint:
   allow_failure: false
+  variables:
+    # Drupal core's own Yarn 4.9.1 would read the project .yarnrc.yml (Yarn >= 4.14 keys) too.
+    YARN_RC_FILENAME: .yarnrc.core.yml
+    YARN_NODE_LINKER: node-modules
 
 phpstan:
   allow_failure: false
 
+# The next-major lane runs on Drupal core main (12.x, not released yet). Its
+# composer job is advisory in drupal/gitlab_templates and cannot resolve until
+# every dependency allows Drupal 12, so the phpstan job that needs it is advisory
+# too. Without this it inherits the blocking phpstan setting above.
+phpstan (next major):
+  allow_failure: true
+
 phpunit:
   allow_failure: false
+
+# The next major (Drupal 12) can only be resolved by letting the lenient plugin
+# accept the dependencies that do not declare Drupal 12 yet.
+composer (next major):
+  variables:
+    _LENIENT_ALLOW_LIST: "ai,ai_agents"
+
+# Drupal core 11.4+ fails a test on any deprecation it reports. Ignore the ones
+# raised by dependencies, listed in .deprecation-ignore.txt.
+phpunit (next minor):
+  variables:
+    DRUPAL_DEPRECATION_FILTER_CONFIG: '{"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.txt"}'
+
+# Removed: drupal/ai is fatal on Drupal 12 (ActionPluginBase::execute() lacks
+# the ?object $object argument), see ai #3586667 and #3586796. composer and
+# phpstan (next major) still run.
+phpunit (next major):
+  rules:
+    - when: never
 
 cspell:
   allow_failure: false
@@ -67,7 +107,7 @@ cspell:
 'eslint (step definitions)':
   stage: validate
   needs: []
-  image: node:22
+  image: node:24
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: on_success
@@ -135,25 +175,25 @@ cspell:
       - tests/videos
     expire_in: 1 week
   before_script:
-    # Node 22 + Playwright (yarn 4 needs the node-modules linker; varbase-e2e's
+    # Node 24 + Playwright (yarn 4 needs the node-modules linker; varbase-e2e's
     # postinstall can clobber cucumber.js, so back it up around yarn install).
-    # Node 22, installed from the official tarball rather than through
+    # Node 24, installed from the official tarball rather than through
     # NodeSource. The NodeSource setup script regularly fails on the runner with
     # "The requested URL returned error: 403" while fetching its signing key,
     # which leaves the image's Node 20 in place; yarn then falls back to v1 and
-    # package.json's "node >= 22" engine check fails the job. The tarball needs
+    # package.json's "node >= 24" engine check fails the job. The tarball needs
     # no apt source and no GPG key. Fail fast if the version is still wrong.
     # The image also ships a nodesource 20.x apt list whose InRelease now 403s.
     # Any later apt-get update fails with code 100, including the one inside
     # `playwright install --with-deps`, so drop the list before anything runs apt.
     - rm -f /etc/apt/sources.list.d/nodesource.list /etc/apt/sources.list.d/nodesource.sources
-    - curl -fsSL https://nodejs.org/dist/latest-v22.x/ -o /tmp/node-index.html
-    - NODE_TARBALL=$(grep -oE 'node-v22\.[0-9.]+-linux-x64\.tar\.gz' /tmp/node-index.html | head -1)
+    - curl -fsSL https://nodejs.org/dist/latest-v24.x/ -o /tmp/node-index.html
+    - NODE_TARBALL=$(grep -oE 'node-v24\.[0-9.]+-linux-x64\.tar\.gz' /tmp/node-index.html | head -1)
     - echo "Installing $NODE_TARBALL"
-    - curl -fsSL "https://nodejs.org/dist/latest-v22.x/$NODE_TARBALL" -o /tmp/node.tar.gz
+    - curl -fsSL "https://nodejs.org/dist/latest-v24.x/$NODE_TARBALL" -o /tmp/node.tar.gz
     - tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1
     - node -v
-    - case "$(node -v)" in v22.*) ;; *) echo "Expected Node 22, got $(node -v)"; exit 1 ;; esac
+    - case "$(node -v)" in v24.*) ;; *) echo "Expected Node 24, got $(node -v)"; exit 1 ;; esac
     - 'test -f .yarnrc.yml || echo "nodeLinker: node-modules" > .yarnrc.yml'
     - cp cucumber.js .cucumber.js.bak
     - corepack enable

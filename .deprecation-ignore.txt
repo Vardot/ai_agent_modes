@@ -1,0 +1,9 @@
+# Deprecations raised by contributed dependencies (ai, ai_agents, modeler_api)
+# while these tests run on the next Drupal minor and major. They are not this
+# module's to fix. The CI appends Drupal core's own list to this file.
+# See https://project.pages.drupalcode.org/gitlab_templates/jobs/phpunit/#deprecations
+
+%Using @EntityType annotation for plugin with ID (ai|modeler_api)_[a-z_]+ is deprecated%
+%^(ai|ai_assistant_api)_requirements without a \#\[LegacyRequirementsHook\] attribute is deprecated%
+%The "Drupal\\ai\\[^"]+::execute\(\)" method will require a new "object\|null \$object" argument%
+%FunctionCallBase::__construct\(\) without the AiDataTypeConverterPluginManager argument is deprecated%
